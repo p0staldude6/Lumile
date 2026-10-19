@@ -10,8 +10,11 @@ kotlin = "2.2.10"
 composeBom = "2026.02.01"
 appcompat = "1.8.0"
 runner = "1.7.0"
+symspellLib = "6.6.154"
 uiText = "1.12.1"
 uiGraphics = "1.12.1"
+foundation = "1.12.1"
+viewfinderCore = "1.6.2"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -32,6 +35,9 @@ androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version
 androidx-runner = { group = "androidx.test", name = "runner", version.ref = "runner" }
 androidx-compose-ui-text = { group = "androidx.compose.ui", name = "ui-text", version.ref = "uiText" }
 androidx-ui-graphics = { group = "androidx.compose.ui", name = "ui-graphics", version.ref = "uiGraphics" }
+androidx-compose-foundation = { group = "androidx.compose.foundation", name = "foundation", version.ref = "foundation" }
+androidx-viewfinder-core = { group = "androidx.camera.viewfinder", name = "viewfinder-core", version.ref = "viewfinderCore" }
+symspell-lib = { module = "io.github.mightychip:symspell-lib", version.ref = "symspellLib" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

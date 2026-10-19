@@ -35,10 +35,14 @@ android {
     }
 }
 
+
+
 dependencies {
+    implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.ui.text)
     implementation(libs.androidx.runner)
     implementation(libs.androidx.ui.graphics)
+    implementation(libs.androidx.viewfinder.core)
     val cameraxVersion = "1.4.1"
     implementation("androidx.camera:camera-camera2:$cameraxVersion")
     implementation("androidx.camera:camera-lifecycle:$cameraxVersion")
@@ -50,6 +54,7 @@ dependencies {
     implementation("androidx.compose.material:material-icons-core:1.7.8")
     implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("androidx.navigation:navigation-compose:2.10.2")
+    implementation("io.github.mightguy:symspell-lib:6.6.154")
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.compose.material3)
