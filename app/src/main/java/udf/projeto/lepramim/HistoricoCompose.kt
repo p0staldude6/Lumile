@@ -1,0 +1,137 @@
+package udf.projeto.lepramim
+
+import android.speech.tts.TextToSpeech
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.West
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonColors
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.AbsoluteAlignment
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
+import androidx.navigation.NavController
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+@Composable
+fun LidosRecentes(navController: NavController, prevTextoLido: MutableList<String>, textToSpeech: TextToSpeech){
+    val context = LocalContext.current
+    Box(
+        modifier = Modifier
+            .background(Color.Black)
+            .fillMaxSize()
+    ){
+        Button(
+            onClick = {
+                context.vibrar(25)
+                navController.navigate("home")
+            },
+            modifier = Modifier
+                .align(AbsoluteAlignment.TopLeft)
+                .zIndex(Float.MAX_VALUE)
+                //.padding(16.dp)
+                .size(60.dp,60.dp),
+            true,
+            shape = CircleShape,
+            ButtonColors(
+                Color.White,
+                Color.Black,
+                disabledContainerColor = Color.White,
+                disabledContentColor = Color.Black
+            ),
+            border = BorderStroke(3.dp, Color.White)
+        ) {
+            Icon(
+                imageVector = Icons.Default.West,
+                "Voltar para a câmera",
+                modifier = Modifier
+                    .fillMaxSize()
+            )
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState()),
+            //   .padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            for (i in prevTextoLido) {
+                Button(
+                    onClick = {
+                        textToSpeech.speak(i.replace("\n", " "), TextToSpeech.QUEUE_FLUSH, null, "ocr-id")
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min),
+                    shape = RectangleShape,
+                    colors = ButtonColors(
+                        Color.Black,
+                        Color.White,
+                        Color.Black,
+                        Color.White
+                    )
+                ) {
+                    Text(
+                        i,
+                        color = Color.White,
+                        modifier = Modifier,
+                        //softWrap = true,
+                        fontSize = 23.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(16.dp)
+                        .background(color = Color.White)
+                )
+            }
+        }
+    }
+    LaunchedEffect(Unit) {
+        try{
+            CoroutineScope(Dispatchers.Main).launch {
+                var tentativa = 0
+                while (tentativa < 20){
+                    val status = textToSpeech.speak("Histórico aberto. Aperte no texto desejado para ouvir novamente.", TextToSpeech.QUEUE_FLUSH, null, "greetings")
+                    if (status == TextToSpeech.SUCCESS) break
+
+                    delay(300)
+                    tentativa++
+                }
+
+            }
+
+        }catch (e: Exception){
+            println("Ocorreu um erro: $e")
+        }
+    }
+    return
+}

@@ -55,6 +55,8 @@ dependencies {
     implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("androidx.navigation:navigation-compose:2.10.2")
     implementation("io.github.mightguy:symspell-lib:6.6.154")
+    implementation("androidx.datastore:datastore-android:1.2.1")
+    implementation("androidx.datastore:datastore-preferences:1.2.1")
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.compose.material3)
