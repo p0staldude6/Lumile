@@ -1,5 +1,6 @@
 package udf.projeto.lepramim
 
+import android.annotation.SuppressLint
 import android.speech.tts.TextToSpeech
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -10,11 +11,13 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.West
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
@@ -22,6 +25,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,11 +44,35 @@ import androidx.navigation.NavController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
+@SuppressLint("FlowOperatorInvokedInComposition")
 @Composable
 fun LidosRecentes(navController: NavController, prevTextoLido: MutableList<String>, textToSpeech: TextToSpeech){
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    // Função auxiliar para lidar com o clique duplo e narração
+    val lastClickTime = remember { mutableLongStateOf(0L) }
+    val doubleClickThreshold = 800L // Tempo máximo entre toques em ms
+
+    fun handlerCliqueDuplo(label: String, action: () -> Unit) {
+        val currentTime = System.currentTimeMillis()
+        if (currentTime - lastClickTime.longValue < doubleClickThreshold) {
+            // Segundo clique: Executa a ação
+            action()
+            lastClickTime.longValue = 0L
+        } else {
+            // Primeiro clique: Narra a função
+            textToSpeech.speak(label, TextToSpeech.QUEUE_FLUSH, null, "config")
+            lastClickTime.longValue = currentTime
+        }
+    }
+
+    val fonteTamanho by context.dataStore.data
+        .map { it[FONTE_TAMANHO_KEY] ?: DEFAULT_FONTE_TAMANHO }
+        .collectAsState(initial = DEFAULT_FONTE_TAMANHO)
     Box(
         modifier = Modifier
             .background(Color.Black)
@@ -48,8 +80,42 @@ fun LidosRecentes(navController: NavController, prevTextoLido: MutableList<Strin
     ){
         Button(
             onClick = {
-                context.vibrar(25)
-                navController.navigate("home")
+                handlerCliqueDuplo("Botão de abrir as configurações. Toque duas vezes para abrir as configurações."){
+                    scope.launch{
+                        context.vibrar(25)
+                        navController.navigate("config")
+                    }
+                }
+            },
+            modifier = Modifier
+                .size(60.dp ,60.dp)
+                .align(AbsoluteAlignment.TopRight)
+                .zIndex(Float.MAX_VALUE)
+                .size(48.dp),
+            true,
+            shape = CircleShape,
+            ButtonColors(
+                Color.Yellow,
+                Color.Black,
+                disabledContainerColor = Color.Yellow,
+                disabledContentColor = Color.Black
+            ),
+        ) {
+            Icon(
+                imageVector = Icons.Default.Settings,
+                "Voltar para a configurações",
+                modifier = Modifier
+                    .fillMaxSize(1f)
+            )
+        }
+        Button(
+            onClick = {
+                handlerCliqueDuplo("Botão de voltar. Toque duas vezes para voltar para a câmera."){
+                    scope.launch{
+                        context.vibrar(25)
+                        navController.navigate("home")
+                    }
+                }
             },
             modifier = Modifier
                 .align(AbsoluteAlignment.TopLeft)
@@ -88,7 +154,8 @@ fun LidosRecentes(navController: NavController, prevTextoLido: MutableList<Strin
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(IntrinsicSize.Min),
+                        .height(IntrinsicSize.Min)
+                        .padding(5.dp),
                     shape = RectangleShape,
                     colors = ButtonColors(
                         Color.Black,
@@ -99,10 +166,10 @@ fun LidosRecentes(navController: NavController, prevTextoLido: MutableList<Strin
                 ) {
                     Text(
                         i,
-                        color = Color.White,
+                        color = Color.Yellow,
                         modifier = Modifier,
-                        //softWrap = true,
-                        fontSize = 23.sp,
+                        softWrap = true,
+                        fontSize = (fonteTamanho).sp,
                         fontWeight = FontWeight.ExtraBold
                     )
                 }
@@ -110,7 +177,7 @@ fun LidosRecentes(navController: NavController, prevTextoLido: MutableList<Strin
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(16.dp)
-                        .background(color = Color.White)
+                        .background(color = Color.Yellow)
                 )
             }
         }
