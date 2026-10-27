@@ -1,6 +1,7 @@
 package udf.projeto.lepramim
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
@@ -15,7 +16,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -37,9 +40,12 @@ import io.github.mightguy.spellcheck.symspell.impl.SymSpellCheck
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import udf.projeto.lepramim.ui.theme.LePraMimTheme
 import java.util.Locale
+
+
 
 class MainActivity : ComponentActivity() {
     private fun pedirPermissao() {
@@ -132,10 +138,10 @@ fun NavControle(prevTextoLido: MutableList<String>){
 
     //--declarando distancia
     val distancia = WeightedDamerauLevenshteinDistance(
-        0.5,
-        0.5,
-        0.5,
-        0.5,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
         QwertyDistance()
     )
 
@@ -150,7 +156,7 @@ fun NavControle(prevTextoLido: MutableList<String>){
     val tts = rememberTextToSpeech()
 
 
-    NavHost(navControlador , startDestination = "config"){
+    NavHost(navControlador , startDestination = "home"){
         composable("home"){
             CameraTela(navControlador, prevTextoLido, tts,symspell)
         }
@@ -158,7 +164,7 @@ fun NavControle(prevTextoLido: MutableList<String>){
             LidosRecentes(navControlador, prevTextoLido, tts)
         }
         composable("config") {
-            ConfigsVisual(navControlador)
+            ConfigsVisual(navControlador, tts)
         }
     }
 
@@ -189,6 +195,23 @@ fun TratarTextoParaTTS(string: String): String {
     }
     return string.replace("\n", "").replace(".,", ".")
 }
+@Composable
+fun handlerCliqueDuplo(label: String, action: () -> Unit, textToSpeech: TextToSpeech) {
+    // Função auxiliar para lidar com o clique duplo e narração
+    val lastClickTime = remember { mutableLongStateOf(0L) }
+    val doubleClickThreshold = 800L // Tempo máximo entre toques em ms
+
+    val currentTime = System.currentTimeMillis()
+    if (currentTime - lastClickTime.longValue < doubleClickThreshold) {
+        // Segundo clique: Executa a ação
+        action()
+        lastClickTime.longValue = 0L
+    } else {
+        // Primeiro clique: Narra a função
+        textToSpeech.speak(label, TextToSpeech.QUEUE_FLUSH, null, "config")
+        lastClickTime.longValue = currentTime
+    }
+}
 
 fun TratarTextoParaArmazenamento(string: String, symSpellCheck: SymSpellCheck): String{
     val l = string.split(Regex(""""\s"""))
@@ -205,6 +228,11 @@ fun TratarTextoParaArmazenamento(string: String, symSpellCheck: SymSpellCheck): 
     }
     var textoFinal = semiFinal.joinToString(" ")
         .replace(Regex("""(?<=[\p{Ll}])-\s+(?=[\p{Ll}])"""), "")
+        .replace(Regex("""([.,:;!?])\s*[.,:;!?]""")) {match ->
+            match.groupValues[1]
+        }
+        .replace(Regex("""([.,:;!?])\1+"""), "$1")
+        .replace(Regex("""\s+([.,:;!?])"""), "$1")
         .trim()
 
     return textoFinal
@@ -231,19 +259,22 @@ fun Context.vibrar(ms: Long = 50){
     }
 }
 
-
-
-
+@SuppressLint("FlowOperatorInvokedInComposition")
 @Composable
 fun rememberTextToSpeech() : TextToSpeech{
     val context = LocalContext.current
+
+    val ttsVelocidade by context.dataStore.data
+        .map { it[TTS_VELOCIDADE_KEY] ?: DEFAULT_TTS_VELOCIDADE }
+        .collectAsState(initial = DEFAULT_TTS_VELOCIDADE)
+
     var pronto by remember { mutableStateOf(false) }
     val tts = remember {
         var ttsRef: TextToSpeech? = null
         ttsRef = TextToSpeech(context){ status ->
             if (status == TextToSpeech.SUCCESS){
                 ttsRef?.language = Locale("pt", "BR")
-                ttsRef?.setSpeechRate(0.7f)
+                ttsRef?.setSpeechRate(ttsVelocidade)
                 pronto = true
             }
         }
@@ -255,6 +286,9 @@ fun rememberTextToSpeech() : TextToSpeech{
             tts.stop()
             tts.shutdown()
         }
+    }
+    LaunchedEffect(ttsVelocidade) {
+        tts.setSpeechRate(ttsVelocidade)
     }
     return tts
 }

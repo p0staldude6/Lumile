@@ -2,6 +2,7 @@ package udf.projeto.lepramim
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.speech.tts.TextToSpeech
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -24,12 +25,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -38,6 +41,9 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.navigation.NavController
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -54,7 +60,7 @@ const val DEFAULT_TTS_VOLUME = 1f
 
 @SuppressLint("FlowOperatorInvokedInComposition")
 @Composable
-fun ConfigsVisual(navController: NavController) {
+fun ConfigsVisual(navController: NavController, textToSpeech: TextToSpeech) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -83,6 +89,22 @@ fun ConfigsVisual(navController: NavController) {
         localTtsVolume.value = ttsVolume
     }
 
+    // Função auxiliar para lidar com o clique duplo e narração
+    val lastClickTime = remember { mutableLongStateOf(0L) }
+    val doubleClickThreshold = 800L // Tempo máximo entre toques em ms
+
+    fun handlerCliqueDuplo(label: String, action: () -> Unit) {
+        val currentTime = System.currentTimeMillis()
+        if (currentTime - lastClickTime.longValue < doubleClickThreshold) {
+            // Segundo clique: Executa a ação
+            action()
+            lastClickTime.longValue = 0L
+        } else {
+            // Primeiro clique: Narra a função
+            textToSpeech.speak(label, TextToSpeech.QUEUE_FLUSH, null, "config")
+            lastClickTime.longValue = currentTime
+        }
+    }
 
     // Cores de Alto Contraste
     val corPrimaria = Color.Yellow
@@ -147,8 +169,9 @@ fun ConfigsVisual(navController: NavController) {
             ) {
                 Button(
                     onClick = {
+                        handlerCliqueDuplo("Botão Voltar. Toque duas vezes para sair sem salvar.") {
                         navController.navigate("home")
-                    },
+                    } },
                     modifier = Modifier.weight(1f).height(80.dp).border(4.dp, corPrimaria),
                     colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent)
                 ) {
@@ -157,16 +180,19 @@ fun ConfigsVisual(navController: NavController) {
 
                 Button(
                     onClick = {
-                        scope.launch {
-                            context.dataStore.edit {
-                                it[FONTE_TAMANHO_KEY] = localFonteTamanho.value
-                                it[TTS_VELOCIDADE_KEY] = localTtsVelocidade.value
-                                it[TTS_VOLUME_KEY] = localTtsVolume.value
+                        handlerCliqueDuplo("Botão Salvar. Toque duas vezes para aplicar as configurações.") {
+                            scope.launch {
+                                context.dataStore.edit {
+                                    it[FONTE_TAMANHO_KEY] = localFonteTamanho.value
+                                    it[TTS_VELOCIDADE_KEY] = localTtsVelocidade.value
+                                    it[TTS_VOLUME_KEY] = localTtsVolume.value
+                                }
+                                navController.navigate("home")
                             }
-                            navController.navigate("home")
                         }
                     },
                     modifier = Modifier.weight(1f).height(80.dp).border(4.dp, corPrimaria),
+                    shape = RectangleShape,
                     colors = ButtonDefaults.buttonColors(containerColor = corPrimaria)
                 ) {
                     Text(
@@ -181,11 +207,13 @@ fun ConfigsVisual(navController: NavController) {
             // Botão de Reset com Alto Contraste
             Button(
                 onClick = {
-                    scope.launch {
-                        context.dataStore.edit {
-                            it[FONTE_TAMANHO_KEY] = DEFAULT_FONTE_TAMANHO
-                            it[TTS_VELOCIDADE_KEY] = DEFAULT_TTS_VELOCIDADE
-                            it[TTS_VOLUME_KEY] = DEFAULT_TTS_VOLUME
+                    handlerCliqueDuplo("Botão Restaurar Padrões. Toque duas vezes para resetar tudo.") {
+                        scope.launch {
+                            context.dataStore.edit {
+                                it[FONTE_TAMANHO_KEY] = DEFAULT_FONTE_TAMANHO
+                                it[TTS_VELOCIDADE_KEY] = DEFAULT_TTS_VELOCIDADE
+                                it[TTS_VOLUME_KEY] = DEFAULT_TTS_VOLUME
+                            }
                         }
                     }
                 },
@@ -194,6 +222,23 @@ fun ConfigsVisual(navController: NavController) {
             ) {
                 Text("RESTAURAR PADRÕES", color = corPrimaria, fontSize = localFonteTamanho.value.sp, fontWeight = FontWeight.Bold)
             }
+        }
+    }
+    LaunchedEffect(Unit) {
+        try{
+            CoroutineScope(Dispatchers.Main).launch {
+                var tentativa = 0
+                while (tentativa < 20){
+                    val status = textToSpeech.speak("Tela de configurações aberta.", TextToSpeech.QUEUE_FLUSH, null, "greetings")
+                    if (status == TextToSpeech.SUCCESS) break
+
+                    delay(300)
+                    tentativa++
+                }
+
+            }
+        }catch (e: Exception){
+            println("Ocorreu um erro: $e")
         }
     }
 }
