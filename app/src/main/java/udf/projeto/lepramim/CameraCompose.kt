@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -302,7 +303,7 @@ fun CameraTela(navController: NavController, prevTextoLido : MutableList<String>
             modifier = Modifier
                 .fillMaxWidth(if (!horizontal) 1f else 0.785f)
                 .fillMaxHeight(if (!horizontal)0.785f else 1f)
-                .background(Color.Blue)
+                .background(Color.Black)
         )
         Button(
             onClick = {
@@ -310,22 +311,23 @@ fun CameraTela(navController: NavController, prevTextoLido : MutableList<String>
                 textToSpeech.speak("Capturando", TextToSpeech.QUEUE_FLUSH, null, "aviso")
             },
             modifier = Modifier
-                .fillMaxWidth(if (!horizontal) 1f else 0.1f)
-                .fillMaxHeight(if (horizontal) 1f else 0.1f)
+                .fillMaxWidth(if (!horizontal) 1f else 0.15f)
+                .fillMaxHeight(if (horizontal) 1f else 0.15f)
                 .align(if(!horizontal) Alignment.BottomCenter else Alignment.CenterEnd),
             shape = RectangleShape,
             colors = ButtonColors(
-                Color.Black,
-                Color.White,
-                Color.Black,
-                Color.White
-            )
+                containerColor = Color(0xFFFFFF00), // Amarelo vibrante para alto contraste
+                contentColor = Color.Black,
+                disabledContainerColor = Color.DarkGray,
+                disabledContentColor = Color.White
+            ),
+            border = BorderStroke(4.dp, Color.Black)
         ) {
             Icon(
                 imageVector = Icons.Default.Camera,
                 "Capturar imagem",
                 modifier = Modifier
-                    .size(90.dp),
+                    .size(110.dp),
             )
         }
         Button(
@@ -338,32 +340,32 @@ fun CameraTela(navController: NavController, prevTextoLido : MutableList<String>
                 }
             },
             modifier = Modifier
-                .height(80.dp)
-                .width(80.dp)
+                .height(100.dp)
+                .width(100.dp)
                 .align(Alignment.CenterEnd)
-                .offset(x = 0.dp, y = 250.dp),
+                .offset(x = (-10).dp, y = 150.dp),
             true,
             shape = CircleShape,
             ButtonColors(
-                Color.Black,
-                Color.White,
-                disabledContainerColor = Color.Black,
+                containerColor = Color.White,
+                contentColor = Color.Black,
+                disabledContainerColor = Color.Gray,
                 disabledContentColor = Color.White
             ),
-            border = BorderStroke(3.dp, Color.White)
+            border = BorderStroke(5.dp, Color.Black)
         ) {
             Icon(
                 imageVector = Icons.Default.Cameraswitch,
                 "Trocar de camera",
-                modifier = Modifier.size(32.dp)
+                modifier = Modifier.size(48.dp)
             )
         }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Color.Transparent)
+                .background(Color.Black.copy(alpha = 0.7f))
                 .align(Alignment.TopCenter)
-                .height(120.dp)
+                .height(150.dp)
         ){
             Button(
                 onClick = {
@@ -388,38 +390,27 @@ fun CameraTela(navController: NavController, prevTextoLido : MutableList<String>
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color.Transparent)
-                        .height(130.dp),
+                        .padding(8.dp),
                     contentAlignment = Alignment.Center
                 ){
                     Text(
                         //--ultimoTexto eh atualizado a cada leitura da camera pelo analisador
                         ultimoTexto,
-                        color = Color.White,
+                        color = Color(0xFFFFFF00), // Texto em amarelo para contraste sobre o preto
                         modifier = Modifier,
-                        maxLines = 2,
-                        fontSize = 23.sp,
+                        maxLines = 3,
+                        fontSize = 26.sp,
                         fontWeight = FontWeight.ExtraBold
-                        /*style = TextStyle(
-                            shadow = Shadow(
-                                color = Color.Black,
-                                offset = Offset(2f,2f),
-                                blurRadius = 4f
-                            ),
-                            drawStyle = Stroke(
-                                miter = 10f,
-                                width = 8f,
-                                join = StrokeJoin.Round
-                            )
-                        )*/
                     )
                     Icon(
                         imageVector = Icons.Default.ExpandCircleDown,
                         "Acessar histórico",
                         modifier = Modifier
-                            .height(50.dp)
-                            .width(50.dp)
-                            .offset(x = 0.dp, y = 35.dp)
+                            .height(60.dp)
+                            .width(60.dp)
+                            .align(Alignment.BottomCenter)
+                            .offset(y = 20.dp),
+                        tint = Color.White
                     )
                 }
             }

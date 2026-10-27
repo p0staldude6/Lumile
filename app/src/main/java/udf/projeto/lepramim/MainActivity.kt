@@ -158,7 +158,7 @@ fun NavControle(prevTextoLido: MutableList<String>){
             LidosRecentes(navControlador, prevTextoLido, tts)
         }
         composable("config") {
-            ConfigsVisual()
+            ConfigsVisual(navControlador)
         }
     }
 
