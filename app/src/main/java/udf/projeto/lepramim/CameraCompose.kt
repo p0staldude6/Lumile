@@ -43,11 +43,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.flow.map
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -74,6 +76,11 @@ fun CameraTela(navController: NavController, prevTextoLido : MutableList<String>
 {
     println("Entrando na função compose de CameraTela")
     val context = LocalContext.current
+
+    val ttsVolume by remember(context) {
+        context.dataStore.data
+            .map { it[TTS_VOLUME_KEY] ?: DEFAULT_TTS_VOLUME }
+    }.collectAsState(initial = DEFAULT_TTS_VOLUME)
 
     //--acessando configuracao local com a finalidade de saber a oreintação da tela
     val config = LocalConfiguration.current
@@ -140,20 +147,18 @@ fun CameraTela(navController: NavController, prevTextoLido : MutableList<String>
         println("valor de lensFacing $lensFacing")
         when (lensFacing){
             1 -> {
-                textToSpeech.speak(
+                textToSpeech.falar(
                     "Camera traseira inicializada! Aponte ao texto desejado.",
-                    TextToSpeech.QUEUE_FLUSH,
-                    null,
-                    "start"
+                    volume = ttsVolume,
+                    utteranceId = "start"
                 )
                 println("Camera traseira inicializada\nValor de lensFacing: $lensFacing")
             }
             else -> {
-                textToSpeech.speak(
+                textToSpeech.falar(
                     "Camera frontal inicializada! Aponte ao texto desejado.",
-                    TextToSpeech.QUEUE_FLUSH,
-                    null,
-                    "start"
+                    volume = ttsVolume,
+                    utteranceId = "start"
                 )
                 println("Camera frontal inicializada\nValor de lensFacing: $lensFacing")
             }
@@ -221,17 +226,16 @@ fun CameraTela(navController: NavController, prevTextoLido : MutableList<String>
                         reconhecedor.process(produtoImagem)
                             .addOnSuccessListener{
                                     visionText->
-                                val texto = visionText.textBlocks
-                                    .joinToString{it.text}
+                                val texto = visionText.text
                                     .trim()
                                 println("esse é o valor de texto: $texto")
                                 //--so recolhe e processa a imagem se tiver passado mais de 5 segundos desde a ultima vez
                                 if (texto.isNotBlank() && texto != prevTextoLido.last()){
-                                    textToSpeech.speak("Texto encontrado!", TextToSpeech.QUEUE_FLUSH, null, "ocr-id")
+                                    textToSpeech.falar("Texto encontrado!", volume = ttsVolume, utteranceId = "ocr-id")
                                     context.vibrar(500)
                                     val textoFinal = TratarTextoParaArmazenamento(texto, symSpellCheck)
 
-                                    textToSpeech.speak(textoFinal.replace("\n", " "), TextToSpeech.QUEUE_ADD, null, "ocr-id")
+                                    textToSpeech.falar(textoFinal.replace("\n", " "), queueMode = TextToSpeech.QUEUE_ADD, volume = ttsVolume, utteranceId = "ocr-id")
                                     prevTextoLido.add(textoFinal)
 
                                     //println(texto)
@@ -308,7 +312,7 @@ fun CameraTela(navController: NavController, prevTextoLido : MutableList<String>
         Button(
             onClick = {
                 toque = true
-                textToSpeech.speak("Capturando", TextToSpeech.QUEUE_FLUSH, null, "aviso")
+                textToSpeech.falar("Capturando", volume = ttsVolume, utteranceId = "aviso")
             },
             modifier = Modifier
                 .fillMaxWidth(if (!horizontal) 1f else 0.15f)

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -65,17 +66,20 @@ fun ConfigsVisual(navController: NavController, textToSpeech: TextToSpeech) {
     val scope = rememberCoroutineScope()
 
     // Leitura dos valores do DataStore
-    val fonteTamanho by context.dataStore.data
-        .map { it[FONTE_TAMANHO_KEY] ?: DEFAULT_FONTE_TAMANHO }
-        .collectAsState(initial = DEFAULT_FONTE_TAMANHO)
+    val fonteTamanho by remember(context) {
+        context.dataStore.data
+            .map { it[FONTE_TAMANHO_KEY] ?: DEFAULT_FONTE_TAMANHO }
+    }.collectAsState(initial = DEFAULT_FONTE_TAMANHO)
 
-    val ttsVelocidade by context.dataStore.data
-        .map { it[TTS_VELOCIDADE_KEY] ?: DEFAULT_TTS_VELOCIDADE }
-        .collectAsState(initial = DEFAULT_TTS_VELOCIDADE)
+    val ttsVelocidade by remember(context) {
+        context.dataStore.data
+            .map { it[TTS_VELOCIDADE_KEY] ?: DEFAULT_TTS_VELOCIDADE }
+    }.collectAsState(initial = DEFAULT_TTS_VELOCIDADE)
 
-    val ttsVolume by context.dataStore.data
-        .map { it[TTS_VOLUME_KEY] ?: DEFAULT_TTS_VOLUME }
-        .collectAsState(initial = DEFAULT_TTS_VOLUME)
+    val ttsVolume by remember(context) {
+        context.dataStore.data
+            .map { it[TTS_VOLUME_KEY] ?: DEFAULT_TTS_VOLUME }
+    }.collectAsState(initial = DEFAULT_TTS_VOLUME)
 
     // Estados locais para edição antes de salvar
     val localFonteTamanho = remember { mutableStateOf(DEFAULT_FONTE_TAMANHO) }
@@ -101,7 +105,7 @@ fun ConfigsVisual(navController: NavController, textToSpeech: TextToSpeech) {
             lastClickTime.longValue = 0L
         } else {
             // Primeiro clique: Narra a função
-            textToSpeech.speak(label, TextToSpeech.QUEUE_FLUSH, null, "config")
+            textToSpeech.falar(label, volume = localTtsVolume.value, utteranceId = "config")
             lastClickTime.longValue = currentTime
         }
     }
@@ -129,7 +133,8 @@ fun ConfigsVisual(navController: NavController, textToSpeech: TextToSpeech) {
                 text = "CONFIGURAÇÕES",
                 color = corPrimaria,
                 fontSize = (fonteTamanho + 4).sp,
-                fontWeight = FontWeight.ExtraBold
+                fontWeight = FontWeight.ExtraBold,
+                lineHeight = (fonteTamanho + 10).sp
             )
 
             // Controle: Tamanho da Fonte
@@ -172,10 +177,16 @@ fun ConfigsVisual(navController: NavController, textToSpeech: TextToSpeech) {
                         handlerCliqueDuplo("Botão Voltar. Toque duas vezes para sair sem salvar.") {
                         navController.navigate("home")
                     } },
-                    modifier = Modifier.weight(1f).height(80.dp).border(4.dp, corPrimaria),
+                    modifier = Modifier.weight(1f).heightIn(min = 80.dp).border(4.dp, corPrimaria),
                     colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent)
                 ) {
-                    Text("VOLTAR", color = corPrimaria, fontSize = localFonteTamanho.value.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        "VOLTAR",
+                        color = corPrimaria,
+                        fontSize = localFonteTamanho.value.sp,
+                        fontWeight = FontWeight.Bold,
+                        lineHeight = localFonteTamanho.value.sp
+                    )
                 }
 
                 Button(
@@ -191,7 +202,7 @@ fun ConfigsVisual(navController: NavController, textToSpeech: TextToSpeech) {
                             }
                         }
                     },
-                    modifier = Modifier.weight(1f).height(80.dp).border(4.dp, corPrimaria),
+                    modifier = Modifier.weight(1f).heightIn(min = 80.dp).border(4.dp, corPrimaria),
                     shape = RectangleShape,
                     colors = ButtonDefaults.buttonColors(containerColor = corPrimaria)
                 ) {
@@ -199,6 +210,7 @@ fun ConfigsVisual(navController: NavController, textToSpeech: TextToSpeech) {
                         "SALVAR",
                         color = corFundo,
                         fontSize = localFonteTamanho.value.sp,
+                        lineHeight = localFonteTamanho.value.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
                 }
@@ -217,10 +229,16 @@ fun ConfigsVisual(navController: NavController, textToSpeech: TextToSpeech) {
                         }
                     }
                 },
-                modifier = Modifier.fillMaxWidth().height(80.dp).border(4.dp, corPrimaria),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 80.dp).border(4.dp, corPrimaria),
                 colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent)
             ) {
-                Text("RESTAURAR PADRÕES", color = corPrimaria, fontSize = localFonteTamanho.value.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    "RESTAURAR PADRÕES",
+                    color = corPrimaria,
+                    fontSize = localFonteTamanho.value.sp,
+                    fontWeight = FontWeight.Bold,
+                    lineHeight = localFonteTamanho.value.sp
+                )
             }
         }
     }
@@ -229,7 +247,7 @@ fun ConfigsVisual(navController: NavController, textToSpeech: TextToSpeech) {
             CoroutineScope(Dispatchers.Main).launch {
                 var tentativa = 0
                 while (tentativa < 20){
-                    val status = textToSpeech.speak("Tela de configurações aberta.", TextToSpeech.QUEUE_FLUSH, null, "greetings")
+                    val status = textToSpeech.falar("Tela de configurações aberta.", volume = localTtsVolume.value, utteranceId = "greetings")
                     if (status == TextToSpeech.SUCCESS) break
 
                     delay(300)
@@ -250,7 +268,8 @@ fun ConfigItem(label: String, color: Color, fontSize: Float, control: @Composabl
             text = label,
             color = color,
             fontSize = fontSize.sp,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            lineHeight = (fontSize * 1.2).sp
         )
         Spacer(modifier = Modifier.height(8.dp))
         control()
