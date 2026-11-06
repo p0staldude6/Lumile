@@ -53,6 +53,11 @@ fun LidosRecentes(navController: NavController, prevTextoLido: MutableList<Strin
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
+    val ttsVolume by remember(context) {
+        context.dataStore.data
+            .map { it[TTS_VOLUME_KEY] ?: DEFAULT_TTS_VOLUME }
+    }.collectAsState(initial = DEFAULT_TTS_VOLUME)
+
     // Função auxiliar para lidar com o clique duplo e narração
     val lastClickTime = remember { mutableLongStateOf(0L) }
     val doubleClickThreshold = 800L // Tempo máximo entre toques em ms
@@ -65,14 +70,15 @@ fun LidosRecentes(navController: NavController, prevTextoLido: MutableList<Strin
             lastClickTime.longValue = 0L
         } else {
             // Primeiro clique: Narra a função
-            textToSpeech.speak(label, TextToSpeech.QUEUE_FLUSH, null, "config")
+            textToSpeech.falar(label, volume = ttsVolume, utteranceId = "config")
             lastClickTime.longValue = currentTime
         }
     }
 
-    val fonteTamanho by context.dataStore.data
-        .map { it[FONTE_TAMANHO_KEY] ?: DEFAULT_FONTE_TAMANHO }
-        .collectAsState(initial = DEFAULT_FONTE_TAMANHO)
+    val fonteTamanho by remember(context) {
+        context.dataStore.data
+            .map { it[FONTE_TAMANHO_KEY] ?: DEFAULT_FONTE_TAMANHO }
+    }.collectAsState(initial = DEFAULT_FONTE_TAMANHO)
     Box(
         modifier = Modifier
             .background(Color.Black)
@@ -150,7 +156,7 @@ fun LidosRecentes(navController: NavController, prevTextoLido: MutableList<Strin
             for (i in prevTextoLido) {
                 Button(
                     onClick = {
-                        textToSpeech.speak(i.replace("\n", " "), TextToSpeech.QUEUE_FLUSH, null, "ocr-id")
+                        textToSpeech.falar(i.replace("\n", " "), volume = ttsVolume, utteranceId = "ocr-id")
                     },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -170,7 +176,8 @@ fun LidosRecentes(navController: NavController, prevTextoLido: MutableList<Strin
                         modifier = Modifier,
                         softWrap = true,
                         fontSize = (fonteTamanho).sp,
-                        fontWeight = FontWeight.ExtraBold
+                        fontWeight = FontWeight.ExtraBold,
+                        lineHeight = (fonteTamanho * 1.2).sp
                     )
                 }
                 Box(
@@ -187,7 +194,7 @@ fun LidosRecentes(navController: NavController, prevTextoLido: MutableList<Strin
             CoroutineScope(Dispatchers.Main).launch {
                 var tentativa = 0
                 while (tentativa < 20){
-                    val status = textToSpeech.speak("Histórico aberto. Aperte no texto desejado para ouvir novamente.", TextToSpeech.QUEUE_FLUSH, null, "greetings")
+                    val status = textToSpeech.falar("Histórico aberto. Aperte no texto desejado para ouvir novamente.", volume = ttsVolume, utteranceId = "greetings")
                     if (status == TextToSpeech.SUCCESS) break
 
                     delay(300)

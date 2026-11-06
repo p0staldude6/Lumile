@@ -117,11 +117,29 @@ fun carregarDicionario(context: Context, dataHolder: InMemoryDataHolder){
         }
 }
 
+// Extension function para realizar a síntese de voz respeitando o volume definido nas configurações
+fun TextToSpeech.falar(
+    texto: String,
+    queueMode: Int = TextToSpeech.QUEUE_FLUSH,
+    volume: Float = 1f,
+    utteranceId: String? = null
+): Int {
+    val params = Bundle().apply {
+        putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, volume)
+    }
+    return speak(texto, queueMode, params, utteranceId)
+}
+
 //Criando controle de navegacao
 @Composable
 fun NavControle(prevTextoLido: MutableList<String>){
     val navControlador = rememberNavController()
     val context = LocalContext.current
+
+    val ttsVolume by remember(context) {
+        context.dataStore.data
+            .map { it[TTS_VOLUME_KEY] ?: DEFAULT_TTS_VOLUME }
+    }.collectAsState(initial = DEFAULT_TTS_VOLUME)
 
     //--criando config do symspell
     val config = SpellCheckSettings.builder()
@@ -173,7 +191,11 @@ fun NavControle(prevTextoLido: MutableList<String>){
             CoroutineScope(Dispatchers.Main).launch {
                 var tentativa = 0
                 while (tentativa < 20){
-                    val status = tts.speak("Lumilê inicializado. Aponte a câmera e toque no botão no canto inferior da tela para capturar o texto.", TextToSpeech.QUEUE_FLUSH, null, "greetings")
+                    val status = tts.falar(
+                        "Lumilê inicializado. Aponte a câmera e toque no botão no canto inferior da tela para capturar o texto.",
+                        volume = ttsVolume,
+                        utteranceId = "greetings"
+                    )
                     if (status == TextToSpeech.SUCCESS) break
 
                     delay(300)
@@ -195,8 +217,9 @@ fun TratarTextoParaTTS(string: String): String {
     }
     return string.replace("\n", "").replace(".,", ".")
 }
+
 @Composable
-fun handlerCliqueDuplo(label: String, action: () -> Unit, textToSpeech: TextToSpeech) {
+fun handlerCliqueDuplo(label: String, action: () -> Unit, textToSpeech: TextToSpeech, volume: Float = 1f) {
     // Função auxiliar para lidar com o clique duplo e narração
     val lastClickTime = remember { mutableLongStateOf(0L) }
     val doubleClickThreshold = 800L // Tempo máximo entre toques em ms
@@ -208,31 +231,48 @@ fun handlerCliqueDuplo(label: String, action: () -> Unit, textToSpeech: TextToSp
         lastClickTime.longValue = 0L
     } else {
         // Primeiro clique: Narra a função
-        textToSpeech.speak(label, TextToSpeech.QUEUE_FLUSH, null, "config")
+        textToSpeech.falar(label, volume = volume, utteranceId = "config")
         lastClickTime.longValue = currentTime
     }
 }
 
 fun TratarTextoParaArmazenamento(string: String, symSpellCheck: SymSpellCheck): String{
-    val l = string.split(Regex(""""\s"""))
+    // Regex que captura palavras (letras/números) ou sequências de não-palavras (pontuação/espaços)
+    val regex = Regex("""([\p{L}\p{N}]+)|([^\p{L}\p{N}]+)""")
+    val matches = regex.findAll(string)
+    val resultado = StringBuilder()
 
-    var semiFinal = mutableListOf<String>()
+    for (match in matches) {
+        val palavra = match.groups[1]?.value
+        val delimitador = match.groups[2]?.value
 
-    for (i in l) {
-        semiFinal.add(symSpellCheck
-            .lookup(i)
-            .firstOrNull()
-            ?.term
-            ?:i)
-        println("Palavra $i encontrada: ${semiFinal.last()}")
+        if (palavra != null) {
+            // Busca a sugestão para a palavra em minúsculo
+            val sugestao = symSpellCheck.lookup(palavra.lowercase())
+                .firstOrNull()?.term ?: palavra.lowercase()
+
+            // Preserva a capitalização original
+            val palavraProcessada = when {
+                palavra.all { it.isUpperCase() } -> sugestao.uppercase()
+                palavra.firstOrNull()?.isUpperCase() == true -> {
+                    sugestao.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+                }
+                else -> sugestao
+            }
+            println("sugestao: $sugestao")
+            println("palavraProcessada: $palavraProcessada")
+            resultado.append(palavraProcessada)
+        } else if (delimitador != null) {
+            resultado.append(delimitador)
+        }
     }
-    var textoFinal = semiFinal.joinToString(" ")
+
+    val textoFinal = resultado.toString()
         .replace(Regex("""(?<=[\p{Ll}])-\s+(?=[\p{Ll}])"""), "")
         .replace(Regex("""([.,:;!?])\s*[.,:;!?]""")) {match ->
             match.groupValues[1]
         }
         .replace(Regex("""([.,:;!?])\1+"""), "$1")
-        .replace(Regex("""\s+([.,:;!?])"""), "$1")
         .trim()
 
     return textoFinal
