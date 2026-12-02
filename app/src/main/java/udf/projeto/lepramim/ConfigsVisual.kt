@@ -2,6 +2,7 @@ package udf.projeto.lepramim
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.res.Configuration
 import android.speech.tts.TextToSpeech
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -34,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -95,16 +97,18 @@ fun ConfigsVisual(navController: NavController, textToSpeech: TextToSpeech) {
 
     // Função auxiliar para lidar com o clique duplo e narração
     val lastClickTime = remember { mutableLongStateOf(0L) }
-    val doubleClickThreshold = 800L // Tempo máximo entre toques em ms
+    val doubleClickThreshold = 5000L // Tempo máximo entre toques em ms
 
     fun handlerCliqueDuplo(label: String, action: () -> Unit) {
         val currentTime = System.currentTimeMillis()
         if (currentTime - lastClickTime.longValue < doubleClickThreshold) {
             // Segundo clique: Executa a ação
+            context.vibrar(100)
             action()
             lastClickTime.longValue = 0L
         } else {
             // Primeiro clique: Narra a função
+            context.vibrar(50)
             textToSpeech.falar(label, volume = localTtsVolume.value, utteranceId = "config")
             lastClickTime.longValue = currentTime
         }
@@ -114,6 +118,8 @@ fun ConfigsVisual(navController: NavController, textToSpeech: TextToSpeech) {
     val corPrimaria = Color.Yellow
     val corFundo = Color.Black
     val corTexto = Color.White
+
+    val horizontal = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     Box(
         modifier = Modifier
@@ -127,7 +133,7 @@ fun ConfigsVisual(navController: NavController, textToSpeech: TextToSpeech) {
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.Start,
-            verticalArrangement = Arrangement.spacedBy(32.dp)
+            verticalArrangement = Arrangement.spacedBy(if (horizontal) 16.dp else 32.dp)
         ) {
             Text(
                 text = "CONFIGURAÇÕES",
@@ -177,7 +183,7 @@ fun ConfigsVisual(navController: NavController, textToSpeech: TextToSpeech) {
                         handlerCliqueDuplo("Botão Voltar. Toque duas vezes para sair sem salvar.") {
                         navController.navigate("home")
                     } },
-                    modifier = Modifier.weight(1f).heightIn(min = 80.dp).border(4.dp, corPrimaria),
+                    modifier = Modifier.weight(1f).heightIn(min = if (horizontal) 60.dp else 80.dp).border(4.dp, corPrimaria),
                     colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent)
                 ) {
                     Text(
@@ -202,7 +208,7 @@ fun ConfigsVisual(navController: NavController, textToSpeech: TextToSpeech) {
                             }
                         }
                     },
-                    modifier = Modifier.weight(1f).heightIn(min = 80.dp).border(4.dp, corPrimaria),
+                    modifier = Modifier.weight(1f).heightIn(min = if (horizontal) 60.dp else 80.dp).border(4.dp, corPrimaria),
                     shape = RectangleShape,
                     colors = ButtonDefaults.buttonColors(containerColor = corPrimaria)
                 ) {
@@ -229,7 +235,7 @@ fun ConfigsVisual(navController: NavController, textToSpeech: TextToSpeech) {
                         }
                     }
                 },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 80.dp).border(4.dp, corPrimaria),
+                modifier = Modifier.fillMaxWidth().heightIn(min = if (horizontal) 60.dp else 80.dp).border(4.dp, corPrimaria),
                 colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent)
             ) {
                 Text(

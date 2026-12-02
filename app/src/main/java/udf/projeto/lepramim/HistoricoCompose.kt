@@ -60,16 +60,18 @@ fun LidosRecentes(navController: NavController, prevTextoLido: MutableList<Strin
 
     // Função auxiliar para lidar com o clique duplo e narração
     val lastClickTime = remember { mutableLongStateOf(0L) }
-    val doubleClickThreshold = 800L // Tempo máximo entre toques em ms
+    val doubleClickThreshold = 5000L // Tempo máximo entre toques em ms
 
     fun handlerCliqueDuplo(label: String, action: () -> Unit) {
         val currentTime = System.currentTimeMillis()
         if (currentTime - lastClickTime.longValue < doubleClickThreshold) {
             // Segundo clique: Executa a ação
+            context.vibrar(100)
             action()
             lastClickTime.longValue = 0L
         } else {
             // Primeiro clique: Narra a função
+            context.vibrar(50)
             textToSpeech.falar(label, volume = ttsVolume, utteranceId = "config")
             lastClickTime.longValue = currentTime
         }
@@ -88,7 +90,6 @@ fun LidosRecentes(navController: NavController, prevTextoLido: MutableList<Strin
             onClick = {
                 handlerCliqueDuplo("Botão de abrir as configurações. Toque duas vezes para abrir as configurações."){
                     scope.launch{
-                        context.vibrar(25)
                         navController.navigate("config")
                     }
                 }
@@ -118,7 +119,6 @@ fun LidosRecentes(navController: NavController, prevTextoLido: MutableList<Strin
             onClick = {
                 handlerCliqueDuplo("Botão de voltar. Toque duas vezes para voltar para a câmera."){
                     scope.launch{
-                        context.vibrar(25)
                         navController.navigate("home")
                     }
                 }
@@ -148,10 +148,10 @@ fun LidosRecentes(navController: NavController, prevTextoLido: MutableList<Strin
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .padding(top = 70.dp, start = 8.dp, end = 8.dp, bottom = 8.dp)
                 .verticalScroll(rememberScrollState()),
-            //   .padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+            verticalArrangement = Arrangement.Top
         ) {
             for (i in prevTextoLido) {
                 Button(

@@ -5,8 +5,8 @@ import android.content.Context
 import android.content.res.Configuration
 import android.speech.tts.TextToSpeech
 import android.util.Size
+import android.view.OrientationEventListener
 import android.view.ScaleGestureDetector
-import android.view.Surface
 import android.view.WindowManager
 import androidx.annotation.OptIn
 import androidx.camera.core.AspectRatio
@@ -31,7 +31,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Camera
@@ -42,6 +41,7 @@ import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -49,7 +49,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.flow.map
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -67,6 +66,7 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import io.github.mightguy.spellcheck.symspell.impl.SymSpellCheck
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.guava.await
 
 @SuppressLint("RestrictedApi", "ClickableViewAccessibility")
@@ -106,6 +106,15 @@ fun CameraTela(navController: NavController, prevTextoLido : MutableList<String>
 
     //--declarando variavel para verificacao de toque
     var toque by remember { mutableStateOf(false) }
+    var modoManual by remember { mutableStateOf(false) }
+
+    val entrarModoManual: () -> Unit = {
+        if (!modoManual) {
+            context.vibrar(50)
+            modoManual = true
+            textToSpeech.falar("Modo manual ativado.", volume = ttsVolume, utteranceId = "manual")
+        }
+    }
 
     //--definindo timer (usar o ms do sistema(S) para subtrair do ultimo tempo(U) em que o rsultado foi igual a 5000)
     //ex.: S - U > 5000
@@ -143,8 +152,28 @@ fun CameraTela(navController: NavController, prevTextoLido : MutableList<String>
         .setAutoCancelDuration(3, java.util.concurrent.TimeUnit.SECONDS)
         .build()
 
-    LaunchedEffect(lensFacing) {
-        println("valor de lensFacing $lensFacing")
+    val windowManager = remember(context) { context.getSystemService(Context.WINDOW_SERVICE) as WindowManager }
+    var displayRotation by remember { mutableIntStateOf(windowManager.defaultDisplay.rotation) }
+
+    DisposableEffect(context) {
+        val listener = object : OrientationEventListener(context) {
+            override fun onOrientationChanged(orientation: Int) {
+                val current = windowManager.defaultDisplay.rotation
+                if (current != displayRotation) {
+                    displayRotation = current
+                }
+            }
+        }
+        if (listener.canDetectOrientation()) {
+            listener.enable()
+        }
+        onDispose {
+            listener.disable()
+        }
+    }
+
+    LaunchedEffect(lensFacing, displayRotation) {
+        println("valor de lensFacing $lensFacing, displayRotation $displayRotation")
         when (lensFacing){
             1 -> {
                 textToSpeech.falar(
@@ -163,17 +192,11 @@ fun CameraTela(navController: NavController, prevTextoLido : MutableList<String>
                 println("Camera frontal inicializada\nValor de lensFacing: $lensFacing")
             }
         }
-        /*if (lensFacing == 1){
-            println("Executando sinal sonoro de sucesso de incializacao")
-            tts.speak("Camera traseira inicializada com sucesso! Aponte ao texto desejado.", TextToSpeech.QUEUE_FLUSH, null, "start")
-        }else{
-            println("Executando sinal sonoro de sucesso de incializacao")
-            tts.speak("Camera frontal inicializada com sucesso! Aponte ao texto desejado.", TextToSpeech.QUEUE_FLUSH, null, "start")
-        }*/
 
         //--configurando preview
         val preview = Preview.Builder()
             .setResolutionSelector(seletorResolucao)
+            .setTargetRotation(displayRotation)
             .build().also {
                 it.setSurfaceProvider(previewView.surfaceProvider)
             }
@@ -182,24 +205,16 @@ fun CameraTela(navController: NavController, prevTextoLido : MutableList<String>
         val provider = ProcessCameraProvider.getInstance(context).await()
         cameraProvider = provider
 
-        //--iniciando com a camera traseira, sempre -- inutilizado
-        //val cameraSelector = CameraSelector.DEFAULT_BACK_CAMERA
         val cameraSelector = CameraSelector.Builder()
             .requireLensFacing(lensFacing)
             .build()
-
-        //--colhendo rotacao
-        val display = (context.getSystemService(Context.WINDOW_SERVICE) as WindowManager)
-            .defaultDisplay
-        //cadeia de if elses necessária, senão crasha
-        val rotacao = if (display.rotation == 90) Surface.ROTATION_90 else if(display.rotation == 180) Surface.ROTATION_180 else Surface.ROTATION_0
 
         //--configurando analisador das capturas
         val analisador = ImageAnalysis.Builder()
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
             .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_YUV_420_888)
             .setResolutionSelector(seletorResolucao)
-            .setTargetRotation(rotacao)
+            .setTargetRotation(displayRotation)
             .build()
 
         try{
@@ -211,28 +226,37 @@ fun CameraTela(navController: NavController, prevTextoLido : MutableList<String>
 
                 var agoraMs = System.currentTimeMillis()
 
-                if(agoraMs - ultimoTempo > 5000 && frameCount % 30 == 0 && !processando && toque){
+                val deveExecutarLeituraAutomatica =
+                    !modoManual && !processando && !textToSpeech.isSpeaking && agoraMs - ultimoTempo >= 1000L
+                if (deveExecutarLeituraAutomatica || (!processando && toque)) {
                     processando = true
-
                     toque = false
 
                     val imagem = imageProxy.image
                     if (imagem != null){
                         val produtoImagem = InputImage.fromMediaImage(
                             imagem,
-                            rotacao
+                            imageProxy.imageInfo.rotationDegrees
                         )
 
                         reconhecedor.process(produtoImagem)
                             .addOnSuccessListener{
                                     visionText->
-                                val texto = visionText.text
-                                    .trim()
+                                val texto = if (visionText.textBlocks.isNotEmpty()) {
+                                    visionText.textBlocks
+                                        .sortedBy { block -> block.boundingBox?.top ?: 0 }
+                                        .joinToString("\n") { bloco ->
+                                            bloco.lines
+                                                .sortedBy { line -> line.boundingBox?.top ?: 0 }
+                                                .joinToString(" ") { line -> line.text }
+                                        }.trim()
+                                } else {
+                                    visionText.text.trim()
+                                }
                                 println("esse é o valor de texto: $texto")
                                 //--so recolhe e processa a imagem se tiver passado mais de 5 segundos desde a ultima vez
-                                if (texto.isNotBlank() && texto != prevTextoLido.last()){
+                                if (texto.isNotBlank() && texto != prevTextoLido.lastOrNull()){
                                     textToSpeech.falar("Texto encontrado!", volume = ttsVolume, utteranceId = "ocr-id")
-                                    context.vibrar(500)
                                     val textoFinal = TratarTextoParaArmazenamento(texto, symSpellCheck)
 
                                     textToSpeech.falar(textoFinal.replace("\n", " "), queueMode = TextToSpeech.QUEUE_ADD, volume = ttsVolume, utteranceId = "ocr-id")
@@ -242,7 +266,7 @@ fun CameraTela(navController: NavController, prevTextoLido : MutableList<String>
                                     println("esse é o valor de prevTextoLido: $prevTextoLido")
                                     //--OBRIGATORIAMENTE atualiza ultimoTempo para o valor de agoraMs
                                     ultimoTempo = agoraMs
-                                    ultimoTexto = prevTextoLido.last()
+                                    ultimoTexto = prevTextoLido.lastOrNull() ?: "Aponte a camera para o texto"
                                 }else{
                                     //context.vibrar(100)
                                 }
@@ -253,7 +277,6 @@ fun CameraTela(navController: NavController, prevTextoLido : MutableList<String>
                             }
                     }else{
                         processando = false
-                        context.vibrar(30)
                         imageProxy.close()
                     }
                 }else{
@@ -290,7 +313,10 @@ fun CameraTela(navController: NavController, prevTextoLido : MutableList<String>
 
         val scaleDetector = ScaleGestureDetector(context, listener)
 
-        previewView.setOnTouchListener { _ , event ->
+        previewView.setOnTouchListener { _, event ->
+            if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
+                entrarModoManual()
+            }
             scaleDetector.onTouchEvent(event)
             true
         }
@@ -303,21 +329,23 @@ fun CameraTela(navController: NavController, prevTextoLido : MutableList<String>
         contentAlignment = Alignment.Center
     ){
         AndroidView(
-            factory = {previewView },
+            factory = { previewView },
             modifier = Modifier
-                .fillMaxWidth(if (!horizontal) 1f else 0.785f)
-                .fillMaxHeight(if (!horizontal)0.785f else 1f)
+                .align(if (!horizontal) Alignment.Center else Alignment.CenterStart)
+                .fillMaxWidth(if (!horizontal) 1f else 0.82f)
+                .fillMaxHeight()
                 .background(Color.Black)
         )
         Button(
             onClick = {
+                entrarModoManual()
                 toque = true
                 textToSpeech.falar("Capturando", volume = ttsVolume, utteranceId = "aviso")
             },
             modifier = Modifier
-                .fillMaxWidth(if (!horizontal) 1f else 0.15f)
-                .fillMaxHeight(if (horizontal) 1f else 0.15f)
-                .align(if(!horizontal) Alignment.BottomCenter else Alignment.CenterEnd),
+                .fillMaxWidth(if (!horizontal) 1f else 0.18f)
+                .fillMaxHeight(if (!horizontal) 0.12f else 1f)
+                .align(if (!horizontal) Alignment.BottomCenter else Alignment.CenterEnd),
             shape = RectangleShape,
             colors = ButtonColors(
                 containerColor = Color(0xFFFFFF00), // Amarelo vibrante para alto contraste
@@ -329,91 +357,88 @@ fun CameraTela(navController: NavController, prevTextoLido : MutableList<String>
         ) {
             Icon(
                 imageVector = Icons.Default.Camera,
-                "Capturar imagem",
-                modifier = Modifier
-                    .size(110.dp),
+                contentDescription = "Capturar imagem",
+                modifier = Modifier.size(if (!horizontal) 60.dp else 48.dp)
             )
         }
         Button(
             onClick = {
-                context.vibrar(100)
+                entrarModoManual()
                 lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK){
                     CameraSelector.LENS_FACING_FRONT
                 }else{
                     CameraSelector.LENS_FACING_BACK
                 }
             },
-            modifier = Modifier
-                .height(100.dp)
-                .width(100.dp)
-                .align(Alignment.CenterEnd)
-                .offset(x = (-10).dp, y = 150.dp),
-            true,
+            modifier = if (!horizontal) {
+                Modifier
+                    .size(70.dp)
+                    .align(Alignment.BottomEnd)
+                    .offset(x = (-16).dp, y = (-90).dp)
+            } else {
+                Modifier
+                    .size(60.dp)
+                    .align(Alignment.TopEnd)
+                    .offset(x = (-8).dp, y = 8.dp)
+            },
+            enabled = true,
             shape = CircleShape,
-            ButtonColors(
+            colors = ButtonColors(
                 containerColor = Color.White,
                 contentColor = Color.Black,
                 disabledContainerColor = Color.Gray,
                 disabledContentColor = Color.White
             ),
-            border = BorderStroke(5.dp, Color.Black)
+            border = BorderStroke(4.dp, Color.Black)
         ) {
             Icon(
                 imageVector = Icons.Default.Cameraswitch,
-                "Trocar de camera",
-                modifier = Modifier.size(48.dp)
+                contentDescription = "Trocar de camera",
+                modifier = Modifier.size(36.dp)
             )
         }
         Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .background(Color.Black.copy(alpha = 0.7f))
-                .align(Alignment.TopCenter)
-                .height(150.dp)
+                .fillMaxWidth(if (!horizontal) 1f else 0.82f)
+                .background(Color.Black.copy(alpha = 0.75f))
+                .align(if (!horizontal) Alignment.TopCenter else Alignment.TopStart)
+                .height(if (!horizontal) 110.dp else 75.dp)
         ){
             Button(
                 onClick = {
-                    context.vibrar(50)
                     navController.navigate("recentes")
                 },
-                modifier = Modifier
-                    .fillMaxSize()
-                    .align(Alignment.BottomEnd)
-                    .width(100.dp),
-                true,
+                modifier = Modifier.fillMaxSize(),
+                enabled = true,
                 shape = RectangleShape,
-                ButtonColors(
+                colors = ButtonColors(
                     Color.Transparent,
                     Color.White,
                     Color.Transparent,
                     Color.White
                 )
-                // border = BorderStroke(3.dp, Color.White)
-
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(8.dp),
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
                     contentAlignment = Alignment.Center
                 ){
                     Text(
-                        //--ultimoTexto eh atualizado a cada leitura da camera pelo analisador
-                        ultimoTexto,
+                        text = ultimoTexto,
                         color = Color(0xFFFFFF00), // Texto em amarelo para contraste sobre o preto
                         modifier = Modifier,
-                        maxLines = 3,
-                        fontSize = 26.sp,
+                        maxLines = if (!horizontal) 2 else 1,
+                        fontSize = if (!horizontal) 22.sp else 18.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
                     Icon(
                         imageVector = Icons.Default.ExpandCircleDown,
-                        "Acessar histórico",
+                        contentDescription = "Acessar histórico",
                         modifier = Modifier
-                            .height(60.dp)
-                            .width(60.dp)
+                            .size(36.dp)
                             .align(Alignment.BottomCenter)
-                            .offset(y = 20.dp),
+                            .offset(y = if (!horizontal) 12.dp else 6.dp),
                         tint = Color.White
                     )
                 }
