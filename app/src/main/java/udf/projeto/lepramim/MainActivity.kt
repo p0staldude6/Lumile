@@ -18,7 +18,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -44,7 +43,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import udf.projeto.lepramim.ui.theme.LePraMimTheme
 import java.util.Locale
-
 
 
 class MainActivity : ComponentActivity() {
@@ -216,24 +214,6 @@ fun TratarTextoParaTTS(string: String): String {
         return string
     }
     return string.replace("\n", "").replace(".,", ".")
-}
-
-@Composable
-fun handlerCliqueDuplo(label: String, action: () -> Unit, textToSpeech: TextToSpeech, volume: Float = 1f) {
-    // Função auxiliar para lidar com o clique duplo e narração
-    val lastClickTime = remember { mutableLongStateOf(0L) }
-    val doubleClickThreshold = 800L // Tempo máximo entre toques em ms
-
-    val currentTime = System.currentTimeMillis()
-    if (currentTime - lastClickTime.longValue < doubleClickThreshold) {
-        // Segundo clique: Executa a ação
-        action()
-        lastClickTime.longValue = 0L
-    } else {
-        // Primeiro clique: Narra a função
-        textToSpeech.falar(label, volume = volume, utteranceId = "config")
-        lastClickTime.longValue = currentTime
-    }
 }
 
 fun TratarTextoParaArmazenamento(string: String, symSpellCheck: SymSpellCheck): String{
